@@ -111,23 +111,25 @@
   function filterLc(query, itemFilter) {
     const nq = norm(query);
     const out = [];
-    const seen = {};
+    const grupos = new Map();
     for (const item of LC) {
       if (!isRealSub(item)) continue;
-      if (itemFilter && String(item.item) !== String(itemFilter)) continue;
       const key = lcKey(item);
-      if (seen[key]) continue; // agrupa por subitem (desdobros compartilham a correlação)
-      seen[key] = 1;
-      if (!nq) { out.push(item); continue; }
-      const code = (item.codigo || '');
-      if (norm(code).includes(nq) ||
-          norm(item.descricao).includes(nq) ||
-          norm(key).includes(nq) ||
-          norm(item.item + '.' + item.subitem).includes(nq)) {
-        out.push(item);
-      }
+      if (!grupos.has(key)) grupos.set(key, { base: item, rows: [] });
+      grupos.get(key).rows.push(item);
     }
-    return out.slice(0, 201);
+    for (const { base: item, rows } of grupos.values()) {
+      if (itemFilter && String(item.item) !== String(itemFilter)) continue;
+      if (!nq) { out.push(item); continue; }
+      const key = lcKey(item);
+      // Casa pelo subitem OU por qualquer desdobro (codigo cTribNac/descricao especificos
+      // do desdobro tambem encontram o subitem, que e a unidade da correlacao).
+      const hit = rows.some(function (r) {
+        return norm(r.codigo || '').includes(nq) || norm(r.descricao).includes(nq);
+      }) || norm(key).includes(nq) || norm(item.item + '.' + item.subitem).includes(nq);
+      if (hit) out.push(item);
+    }
+    return out;
   }
 
   // ------------------------- render lista LC -------------------------
@@ -158,8 +160,14 @@
     }).join('');
 
     Array.prototype.forEach.call(el.querySelectorAll('.result-item'), function (node) {
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('role', 'button');
+      node.setAttribute('aria-pressed', String(node.dataset.key === selectedKey));
       node.addEventListener('click', function () {
         selectLc(node.dataset.key);
+      });
+      node.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectLc(node.dataset.key); }
       });
     });
   }
@@ -171,6 +179,7 @@
     selectedKey = key;
     Array.prototype.forEach.call(document.querySelectorAll('#lcResults .result-item'), function (n) {
       n.classList.toggle('selected', n.dataset.key === key);
+      n.setAttribute('aria-pressed', String(n.dataset.key === key));
     });
     showDetail(key);
   }
@@ -301,7 +310,9 @@
       '<strong>Nota:</strong> A correlação NBS é a oficial do Anexo VIII (IBSCBS). O local do ISS segue o art. 3º da LC 116/2003, com as alterações da LC 157/2016, LC 175/2020, LC 183/2021 e LC 218/2025. O "local IBS" e a classificação cClassTrib são do Anexo VIII (reforma tributária IBS/CBS). Em caso de dúvida, verifique a legislação municipal e orientações da RFB/CGSN.' +
       '</div>';
 
-    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const reduzMovimento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panel.scrollIntoView({ behavior: reduzMovimento ? 'auto' : 'smooth', block: 'nearest' });
+    panel.focus({ preventScroll: true });
   }
 
   // ------------------------- eventos -------------------------
@@ -314,6 +325,7 @@
     if (!btn) return;
     Array.prototype.forEach.call(document.querySelectorAll('#lcFilters .chip'), function (c) {
       c.classList.remove('active');
+      c.setAttribute('aria-pressed', String(c === btn));
     });
     btn.classList.add('active');
     lcItemFilter = btn.dataset.item || '';
@@ -349,4 +361,17 @@
       el.textContent = (el.textContent === full) ? el.getAttribute('data-short') : full;
     });
   });
+
+  /* Service worker ocioso (pos-load): offline e extra, nao compete com a abertura. */
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    const registrarSW = () => {
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => navigator.serviceWorker.register('sw.js').catch(() => {}), { timeout: 4000 });
+      } else {
+        setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 1500);
+      }
+    };
+    if (document.readyState === 'complete') registrarSW();
+    else window.addEventListener('load', registrarSW, { once: true });
+  }
 })();

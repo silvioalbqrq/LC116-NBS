@@ -46,16 +46,31 @@ Fontes principais: LC 116/2003, LC 157/2016, LC 175/2020, LC 183/2021 e LC 218/2
 
 ```
 site/
-├── index.html          # Aplicação (UI + layout)
-├── app.js              # Lógica de consulta, filtros e renderização
-├── nbs.js              # Dados NBS (descrições de códigos)
-├── lc116.js            # Dados Lista de Serviços LC 116 (itens/subitens/desdobros)
-├── correlacao.js       # CORRELAÇÃO OFICIAL do Anexo VIII (LC 116 → NBS, INDOP, local IBS, cClassTrib)
-├── local_map.js        # Regras do local do ISS — art. 3º LC 116 (incisos I–XXV e §§)
-└── README.md           # Este arquivo
+├── index.html            # Aplicação (UI + layout, CSS inline)
+├── app.js                # Lógica de consulta, filtros e renderização
+├── lc116.js              # Dados Lista de Serviços LC 116 (itens/subitens/desdobros)
+├── nbs.js                # Dados NBS (descrições de códigos)
+├── correlacao.js         # CORRELAÇÃO OFICIAL do Anexo VIII (LC 116 → NBS, INDOP, local IBS, cClassTrib)
+├── correlacao_patch.js   # Complemento de cClassTrib (células mescladas do Anexo VIII)
+├── cclasstrib.js         # Tabela de tributação IBS/CBS por cClassTrib
+├── local_map.js          # Regras do local do ISS — art. 3º LC 116 (incisos I–XXV e §§)
+├── sw.js / site.webmanifest / logo.svg / favicon*  # PWA e marca
+├── test/dados.test.mjs   # Integridade das bases (cobertura, órfãos, lacunas oficiais)
+├── scripts/test_dados.py # Regressão estrutural (versão única, a11y)
+└── README.md             # Este arquivo
 ```
 
 ---
+
+## Testes
+
+```bash
+node --test test/            # integridade das bases (cobertura da correlação, órfãos, lacunas oficiais, regras de local)
+python scripts/test_dados.py # regressão estrutural (skip link/labels/aria, defer, versão única, manifest)
+# CI (.github/workflows/ci.yml): sintaxe JS + os dois comandos acima
+```
+
+A versão dos assets aparece no `<meta name="asset-v">`, nas URLs `?v=` dos scripts do `index.html` e no `VERSION` do `sw.js`.
 
 ## Fontes dos dados
 
@@ -85,10 +100,4 @@ A correlação exibida é **oficial** (Anexo VIII), não heurística. A leitura 
 
 ## Regeneração do `correlacao.js`
 
-O arquivo `correlacao.js` pode ser regenerado a partir do Anexo VIII original (markdown) com o script `parse_anexo.js`:
-
-```
-node parse_anexo.js
-```
-
-Os dados são gerados a partir da planilha oficial `AnexoVIII-CorrelacaoItemNBSIndOpCClassTrib_IBSCBS_V1.02.00.xlsx` (Portal Nacional da NFS-e, 26/10/2026) via script `atualizar_anexo8.py` e convertidos para `correlacao.js`.
+Os scripts de geração (`parse_anexo.js`/`atualizar_anexo8.py`) **não são versionados** neste repositório: a regeneração é feita localmente a partir da planilha oficial `AnexoVIII-CorrelacaoItemNBSIndOpCClassTrib_IBSCBS_V1.02.00.xlsx` (Portal Nacional da NFS-e, 26/10/2026) e o resultado é commitado como `correlacao.js` + `correlacao_patch.js`. Um clone do repo não traz os scripts de geração — só os dados gerados e os testes de integridade.
